@@ -13,4 +13,8 @@ const echo = new Echo({
   enabledTransports: ["ws", "wss"],
 });
 
+echo.connector.pusher.connection.bind("error", (err: unknown) => {
+  console.warn("[Echo] WebSocket error:", err);
+});
+
 export default echo;

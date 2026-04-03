@@ -52,7 +52,7 @@ return [
 
     'test' => [
         // Development only: email of the test client used by POST /api/seances/test
-        'client_email' => env('TEST_CLIENT_EMAIL', 'admin@kbeauty.fr'),
+        'client_email' => env('TEST_CLIENT_EMAIL', 'thomas.mazeau@icloud.com'),
     ],
 
 ];

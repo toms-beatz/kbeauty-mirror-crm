@@ -20,6 +20,7 @@ Route::post('forgot-password', [PasswordResetController::class, 'sendResetLink']
 Route::post('reset-password', [PasswordResetController::class, 'reset']);
 Route::post('miroir/auth', [MiroirAuthController::class, 'auth']);
 Route::get('rapports/{seance}/scan', [RapportController::class, 'scan']);
+Route::get('rapports/{seance}/pdf', [RapportController::class, 'pdf']);
 
 /*
 |--------------------------------------------------------------------------

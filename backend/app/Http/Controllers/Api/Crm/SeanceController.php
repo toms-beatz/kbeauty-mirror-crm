@@ -8,6 +8,7 @@ use App\Models\Cliente;
 use App\Models\Consentement;
 use App\Models\Miroir;
 use App\Models\Seance;
+use App\Services\RapportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -67,44 +68,62 @@ class SeanceController extends Controller
 
     public function testSeance(Request $request): JsonResponse
     {
-        $testEmail = config('services.test.client_email');
-        $cliente = Cliente::where('email', $testEmail)->first();
+        $testEmail = config('services.test.client_email', 'thomas.mazeau@icloud.com');
 
-        if (! $cliente) {
-            return response()->json(['message' => "Client test introuvable ({$testEmail})"], 404);
+        // Prend la première boutique disponible (toutes les boutiques sont accessibles à tous)
+        $boutiqueId = \App\Models\Boutique::value('id');
+
+        if (! $boutiqueId) {
+            return response()->json(['message' => 'Aucune boutique disponible pour cet utilisateur'], 422);
         }
 
-        $miroir = Miroir::where('boutique_id', $cliente->boutique_id)->first();
+        // Crée le client test s'il n'existe pas encore
+        $cliente = Cliente::firstOrCreate(
+            ['email' => $testEmail, 'boutique_id' => $boutiqueId],
+            [
+                'prenom' => 'Thomas',
+                'nom'    => 'Mazeau',
+                'sexe'   => 'M',
+            ]
+        );
+
+        $miroir = Miroir::where('boutique_id', $boutiqueId)->first();
 
         if (! $miroir) {
-            return response()->json(['message' => 'Aucun miroir pour cette boutique'], 404);
+            return response()->json(['message' => 'Aucun miroir pour cette boutique'], 422);
         }
 
         $consentement = Consentement::create([
-            'boutique_id'       => $cliente->boutique_id,
+            'boutique_id'       => $boutiqueId,
             'cliente_id'        => $cliente->id,
             'texte_consent'     => 'Consentement test automatique.',
             'date_consentement' => now(),
         ]);
 
         $seance = Seance::create([
-            'boutique_id'     => $cliente->boutique_id,
+            'boutique_id'     => $boutiqueId,
             'miroir_id'       => $miroir->id,
             'cliente_id'      => $cliente->id,
             'consentement_id' => $consentement->id,
             'date_debut'      => now()->subMinutes(30),
             'date_fin'        => now(),
-            'rapport_pdf_path' => 'pdf/analyse_capilaire.pdf',
-            'rapport_url'     => config('app.url') . '/pdf/analyse_capilaire.pdf',
             'email_envoye'    => false,
         ]);
 
+        // Génère le PDF depuis le template DOCX + QR code
+        /** @var RapportService $rapportService */
+        $rapportService = app(RapportService::class);
+        $rapport = $rapportService->generate($seance);
+
+        // Webhook déclenché après 10s si QR non scanné
         CheckQrAndNotifyJob::dispatch($seance->id)
             ->delay(now()->addSeconds(10));
 
         return response()->json([
-            'message' => 'Séance test créée — webhook dans ~1 min si QR non scanné',
-            'seance'  => $seance->load(['cliente:id,prenom,nom,email', 'boutique:id,nom']),
+            'message'     => 'Séance test créée — webhook dans 10s si QR non scanné',
+            'seance'      => $seance->fresh()->load(['cliente:id,prenom,nom,email', 'boutique:id,nom']),
+            'rapport_url' => $rapport['rapport_url'],
+            'qr_svg'      => $rapport['qr_svg'],
         ], 201);
     }
 }

@@ -31,7 +31,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(u);
           setBoutiqueId('all');
         })
-        .catch(() => setToken(null))
+        .catch((err: unknown) => {
+          // N'effacer le token QUE sur un vrai 401 (token invalide/révoqué).
+          // Une erreur réseau ou 5xx ne doit pas déconnecter l'utilisateur.
+          if (err instanceof Error && err.message === 'Non authentifié') {
+            setToken(null);
+          }
+        })
         .finally(() => setLoading(false));
     } else {
       setLoading(false);

@@ -1,11 +1,16 @@
-version: '3.9'
+version: "3.9"
 
 services:
-
   frontend:
     build:
       context: ./frontend
       dockerfile: ../docker/frontend/Dockerfile.prod
+      args:
+        VITE_API_URL: ${APP_URL:-https://api-kbeauty.a3n.fr}
+        VITE_REVERB_HOST: ${VITE_REVERB_HOST:-ws-kbeauty.a3n.fr}
+        VITE_REVERB_PORT: "443"
+        VITE_REVERB_SCHEME: https
+        VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
     restart: unless-stopped
     networks:
       - kbeauty
@@ -49,7 +54,7 @@ services:
     build:
       context: ./backend
       dockerfile: ../docker/backend/Dockerfile.prod
-    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080 --workers=4
     restart: unless-stopped
     environment:
       APP_ENV: production

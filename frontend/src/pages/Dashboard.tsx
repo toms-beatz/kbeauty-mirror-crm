@@ -96,6 +96,7 @@ export default function Dashboard() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testQr, setTestQr] = useState<{ svg: string; url: string } | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
@@ -104,8 +105,7 @@ export default function Dashboard() {
     if (countdown <= 0) {
       clearInterval(timerRef.current);
       timerRef.current = undefined;
-      setCountdown(null);
-      setTestMsg({ ok: true, text: 'Webhook envoy\u00e9 !' });
+      setCountdown(null); setTestQr(null); setTestMsg({ ok: true, text: 'Webhook envoy\u00e9 !' });
       return;
     }
   }, [countdown]);
@@ -278,7 +278,7 @@ export default function Dashboard() {
       {/* Test séance webhook */}
       <div className="card mt-6">
         <h3 className="font-semibold mb-2 flex items-center gap-2"><FlaskConical className="w-4 h-4" /> Test webhook séance</h3>
-        <p className="text-sm text-gray-500 mb-3">Crée une séance test pour thomas.mazeau@icloud.com. Si le QR n'est pas scanné dans 1 min, le webhook nocodeur sera déclenché.</p>
+        <p className="text-sm text-gray-500 mb-3">Crée une séance test pour thomas.mazeau@icloud.com. Si le QR n'est pas scanné dans 10s, le webhook nocodeur sera déclenché.</p>
         <div className="flex items-center gap-3">
           <button
             disabled={testLoading}
@@ -286,9 +286,10 @@ export default function Dashboard() {
               setTestLoading(true);
               setTestMsg(null);
               try {
-                const res = await api<{ message: string }>('seances/test', { method: 'POST' });
+                const res = await api<{ message: string; qr_svg: string; rapport_url: string }>('seances/test', { method: 'POST' });
                 setTestMsg({ ok: true, text: res.message });
-                setCountdown(3);
+                setTestQr({ svg: res.qr_svg, url: res.rapport_url });
+                setCountdown(10);
                 clearInterval(timerRef.current);
                 timerRef.current = setInterval(() => setCountdown(prev => prev !== null ? prev - 1 : null), 1000);
               } catch (e: any) {
@@ -313,6 +314,30 @@ export default function Dashboard() {
             </span>
           )}
         </div>
+        {testQr && (
+          <div className="mt-4 flex items-start gap-5 rounded-xl border p-4" style={{ backgroundColor: 'var(--color-bg-card, #fafafa)', borderColor: 'var(--color-border, #e5e7eb)' }}>
+            <div className="flex-shrink-0 text-center">
+              <div
+                className="w-36 h-36 rounded-lg border bg-white p-1"
+                style={{ borderColor: 'var(--color-border, #e5e7eb)' }}
+                dangerouslySetInnerHTML={{ __html: testQr.svg }}
+              />
+              <p className="mt-1 text-xs text-gray-400">Scanner pour tester</p>
+            </div>
+            <div className="text-sm space-y-2 pt-1">
+              <p className="text-gray-600">QR généré. Scanner ce code marque la séance comme lue — sinon le webhook part dans 10s.</p>
+              <a
+                href={testQr.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs underline break-all"
+                style={{ color: 'var(--color-primary-deeper)' }}
+              >
+                Voir le rapport PDF →
+              </a>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

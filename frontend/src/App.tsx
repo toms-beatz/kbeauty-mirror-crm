@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import Layout from '@/components/Layout';
 import Login from '@/pages/Login';
 import ResetPassword from '@/pages/ResetPassword';
@@ -24,30 +25,32 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route
-        path="/*"
-        element={
-          <PrivateRoute>
-            <Layout />
-          </PrivateRoute>
-        }
-      >
-        <Route index element={<Dashboard />} />
-        <Route path="clients" element={<Clientes />} />
-        <Route path="clients/:id" element={<ClienteDetail />} />
-        <Route path="seances/:id" element={<SeanceDetail />} />
-        <Route path="miroirs" element={<Miroirs />} />
-        <Route path="mediatheque" element={<Mediatheque />} />
-        <Route path="produits" element={<Produits />} />
-        <Route path="export" element={<ExportPage />} />
-        <Route path="equipe" element={<Equipe />} />
-        <Route path="boutiques" element={<Boutiques />} />
-        <Route path="rgpd" element={<RgpdPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+    <ErrorBoundary>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route
+          path="/*"
+          element={
+            <PrivateRoute>
+              <Layout />
+            </PrivateRoute>
+          }
+        >
+          <Route index element={<Dashboard />} />
+          <Route path="clients" element={<Clientes />} />
+          <Route path="clients/:id" element={<ClienteDetail />} />
+          <Route path="seances/:id" element={<SeanceDetail />} />
+          <Route path="miroirs" element={<Miroirs />} />
+          <Route path="mediatheque" element={<Mediatheque />} />
+          <Route path="produits" element={<Produits />} />
+          <Route path="export" element={<ExportPage />} />
+          <Route path="equipe" element={<Equipe />} />
+          <Route path="boutiques" element={<Boutiques />} />
+          <Route path="rgpd" element={<RgpdPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </ErrorBoundary>
   );
 }

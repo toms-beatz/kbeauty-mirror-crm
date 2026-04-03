@@ -9,7 +9,8 @@ use App\Models\Seance;
 use Barryvdh\DomPDF\Facade\Pdf;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
-use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Output\QRMarkupSVG;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -150,10 +151,11 @@ class SeanceController extends Controller
     private function generateQrSvg(string $url): string
     {
         $options = new QROptions([
-            'outputType'    => QROutputInterface::MARKUP_SVG,
-            'eccLevel'      => QRCode::ECC_M,
-            'addQuietzone'  => true,
-            'quietzoneSize' => 2,
+            'outputInterface' => QRMarkupSVG::class,
+            'eccLevel'        => EccLevel::M,
+            'addQuietzone'    => true,
+            'quietzoneSize'   => 2,
+            'outputBase64'    => false,
         ]);
         return (new QRCode($options))->render($url);
     }

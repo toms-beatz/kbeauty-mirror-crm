@@ -9,6 +9,7 @@ use App\Models\Miroir;
 use App\Models\Seance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -24,7 +25,17 @@ class DashboardController extends Controller
             $boutiqueIds = $user->boutiques()->pluck('boutiques.id')->toArray();
         }
 
-        // Age distribution (calculated from date_de_naissance)
+        // Cache 5 min par combinaison de boutiques — invalidé via artisan cache:clear
+        $cacheKey = 'dashboard_stats_' . md5(implode(',', $boutiqueIds));
+        $data = Cache::remember($cacheKey, 300, function () use ($boutiqueIds) {
+            return $this->compute($boutiqueIds);
+        });
+
+        return response()->json($data);
+    }
+
+    private function compute(array $boutiqueIds): array
+    {
         $ageDistribution = Cliente::whereIn('boutique_id', $boutiqueIds)
             ->whereNotNull('date_de_naissance')
             ->select(DB::raw("
@@ -90,17 +101,17 @@ class DashboardController extends Controller
             ->orderBy('day')
             ->pluck('count', 'day');
 
-        return response()->json([
-            'age_distribution' => $ageDistribution,
-            'gender_distribution' => $genderDistribution,
-            'clients_per_boutique' => $clientsPerBoutique,
-            'total_clients' => $totalClients,
-            'seances_today' => $seancesToday,
-            'seances_month' => $seancesMonth,
-            'miroirs_total' => $totalMiroirs,
-            'miroirs_online' => $miroirsOnline,
-            'offline_miroirs' => $offlineMiroirs,
-            'weekly_seances' => $weeklySeances,
-        ]);
+        return [
+            'age_distribution'     => $ageDistribution->toArray(),
+            'gender_distribution'  => $genderDistribution->toArray(),
+            'clients_per_boutique' => $clientsPerBoutique->toArray(),
+            'total_clients'        => $totalClients,
+            'seances_today'        => $seancesToday,
+            'seances_month'        => $seancesMonth,
+            'miroirs_total'        => $totalMiroirs,
+            'miroirs_online'       => $miroirsOnline,
+            'offline_miroirs'      => $offlineMiroirs->toArray(),
+            'weekly_seances'       => $weeklySeances->toArray(),
+        ];
     }
 }

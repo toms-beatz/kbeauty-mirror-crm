@@ -2,6 +2,7 @@ const API_URL = import.meta.env.VITE_API_URL || "";
 
 let token: string | null = localStorage.getItem("token");
 let boutiqueId: string | null = localStorage.getItem("boutique_id");
+let isRedirectingToLogin = false;
 
 export function setToken(t: string | null) {
   token = t;
@@ -55,7 +56,10 @@ export async function api<T = unknown>(
 
   if (res.status === 401) {
     setToken(null);
-    window.location.href = "/login";
+    if (!isRedirectingToLogin) {
+      isRedirectingToLogin = true;
+      window.location.href = "/login";
+    }
     throw new Error("Non authentifié");
   }
 
