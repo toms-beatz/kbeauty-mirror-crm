@@ -32,9 +32,9 @@ class ClienteController extends Controller
     }
     public function index(Request $request): JsonResponse
     {
-        $boutiqueId = $request->attributes->get('boutique_id');
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
 
-        $query = Cliente::where('boutique_id', $boutiqueId);
+        $query = Cliente::whereIn('boutique_id', $boutiqueIds)->with('boutique:id,nom');
 
         if ($search = $request->input('search')) {
             $phoneVariants = $this->phoneVariants($search);
@@ -56,13 +56,17 @@ class ClienteController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $boutiqueId = $request->attributes->get('boutique_id');
+        $boutiqueId = $request->attributes->get('boutique_id') ?? $request->input('boutique_id');
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
+        if (!$boutiqueId || !in_array($boutiqueId, $boutiqueIds)) {
+            return response()->json(['message' => 'boutique_id requis'], 400);
+        }
 
         $data = $request->validate([
             'prenom' => 'required|string|max:100',
             'nom' => 'required|string|max:100',
             'email' => 'required|email|max:255',
-            'telephone' => 'nullable|string|max:20',
+            'telephone' => ['nullable', 'string', 'max:20', 'regex:/^(\+33\s?\d(\s?\d{2}){4}|0\d(\s?\d{2}){4})$/'],
             'date_de_naissance' => 'nullable|date',
             'sexe' => 'nullable|in:F,M,Non précisé',
             'note_praticien' => 'nullable|string',
@@ -88,7 +92,7 @@ class ClienteController extends Controller
             'prenom' => 'sometimes|string|max:100',
             'nom' => 'sometimes|string|max:100',
             'email' => 'nullable|email|max:255',
-            'telephone' => 'nullable|string|max:20',
+            'telephone' => ['nullable', 'string', 'max:20', 'regex:/^(\+33\s?\d(\s?\d{2}){4}|0\d(\s?\d{2}){4})$/'],
             'date_de_naissance' => 'nullable|date',
             'sexe' => 'nullable|in:F,M,Non précisé',
             'note_praticien' => 'nullable|string',
@@ -172,7 +176,8 @@ class ClienteController extends Controller
 
     private function authorizeBoutique(Request $request, Cliente $cliente): void
     {
-        if ($cliente->boutique_id !== $request->attributes->get('boutique_id')) {
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
+        if (!in_array($cliente->boutique_id, $boutiqueIds)) {
             abort(403, 'Accès interdit');
         }
     }
@@ -202,7 +207,7 @@ class ClienteController extends Controller
             'prenom' => 'sometimes|string|max:100',
             'nom' => 'sometimes|string|max:100',
             'email' => 'nullable|email|max:255',
-            'telephone' => 'nullable|string|max:20',
+            'telephone' => ['nullable', 'string', 'max:20', 'regex:/^(\+33\s?\d(\s?\d{2}){4}|0\d(\s?\d{2}){4})$/'],
             'date_de_naissance' => 'nullable|date',
             'sexe' => 'nullable|in:F,M,Non précisé',
             'note_praticien' => 'nullable|string',

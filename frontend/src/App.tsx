@@ -8,12 +8,12 @@ import Clientes from '@/pages/Clientes';
 import ClienteDetail from '@/pages/ClienteDetail';
 import SeanceDetail from '@/pages/SeanceDetail';
 import Miroirs from '@/pages/Miroirs';
-import ConfigMiroir from '@/pages/ConfigMiroir';
 import Mediatheque from '@/pages/Mediatheque';
 import Produits from '@/pages/Produits';
 import ExportPage from '@/pages/ExportPage';
 import Equipe from '@/pages/Equipe';
 import Boutiques from '@/pages/Boutiques';
+import RgpdPage from '@/pages/RgpdPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -40,12 +40,12 @@ export default function App() {
         <Route path="clients/:id" element={<ClienteDetail />} />
         <Route path="seances/:id" element={<SeanceDetail />} />
         <Route path="miroirs" element={<Miroirs />} />
-        <Route path="miroirs/:id/config" element={<ConfigMiroir />} />
         <Route path="mediatheque" element={<Mediatheque />} />
         <Route path="produits" element={<Produits />} />
         <Route path="export" element={<ExportPage />} />
         <Route path="equipe" element={<Equipe />} />
         <Route path="boutiques" element={<Boutiques />} />
+        <Route path="rgpd" element={<RgpdPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

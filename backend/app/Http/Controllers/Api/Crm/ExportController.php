@@ -19,15 +19,15 @@ class ExportController extends Controller
 
     public function csv(Request $request): StreamedResponse
     {
-        $boutiqueId = $request->attributes->get('boutique_id');
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
         $type = $request->input('type', 'clientes');
 
-        return response()->streamDownload(function () use ($boutiqueId, $type) {
+        return response()->streamDownload(function () use ($boutiqueIds, $type) {
             $handle = fopen('php://output', 'w');
 
             if ($type === 'seances') {
                 fputcsv($handle, ['ID', 'Cliente', 'Miroir', 'Date début', 'Date fin', 'Note']);
-                Seance::where('boutique_id', $boutiqueId)
+                Seance::whereIn('boutique_id', $boutiqueIds)
                     ->with(['cliente:id,prenom,nom', 'miroir:id,nom'])
                     ->orderByDesc('date_debut')
                     ->chunk(500, function ($seances) use ($handle) {
@@ -43,8 +43,8 @@ class ExportController extends Controller
                         }
                     });
             } else {
-                fputcsv($handle, ['ID', 'Prénom', 'Nom', 'Email', 'Téléphone', 'Sexe', 'Date de naissance']);
-                Cliente::where('boutique_id', $boutiqueId)
+                fputcsv($handle, ['ID', 'Prénom', 'Nom', 'Email', 'Téléphone', 'Sexe', 'Date de naissance', 'Note praticien', 'Shopify ID', 'Créé le']);
+                Cliente::whereIn('boutique_id', $boutiqueIds)
                     ->orderBy('nom')
                     ->chunk(500, function ($clientes) use ($handle) {
                         foreach ($clientes as $c) {
@@ -60,6 +60,9 @@ class ExportController extends Controller
                                     default => $c->sexe
                                 },
                                 $c->date_de_naissance?->format('d/m/Y'),
+                                $c->note_praticien,
+                                $c->shopify_customer_id,
+                                $c->created_at?->format('d/m/Y H:i'),
                             ]);
                         }
                     });

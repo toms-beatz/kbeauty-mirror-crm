@@ -18,6 +18,7 @@ class Produit extends Model
         "shopify_id",
         "nom",
         "description",
+        "fournisseur",
         "tags",
         "prix",
         "url_produit",

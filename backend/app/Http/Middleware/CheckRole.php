@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\BoutiqueUser;
+use App\Models\Boutique;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,21 +17,15 @@ class CheckRole
             return $next($request);
         }
 
-        $boutiqueId = $request->header('X-Boutique-Id');
-
-        if (!$boutiqueId) {
-            return response()->json(['message' => 'En-tête X-Boutique-Id requis'], 400);
-        }
-
-        $pivot = BoutiqueUser::where('user_id', $user->id)
-            ->where('boutique_id', $boutiqueId)
-            ->first();
-
-        if (!$pivot || !in_array($pivot->role, $roles)) {
+        // Check user role
+        if (!in_array($user->role, $roles) && !$user->is_admin) {
             return response()->json(['message' => 'Accès interdit'], 403);
         }
 
-        $request->attributes->set('boutique_id', $boutiqueId);
+        // No per-boutique scoping — all users see all boutiques
+        $allBoutiqueIds = Boutique::pluck('id')->toArray();
+        $request->attributes->set('boutique_id', $allBoutiqueIds[0] ?? null);
+        $request->attributes->set('boutique_ids', $allBoutiqueIds);
 
         return $next($request);
     }

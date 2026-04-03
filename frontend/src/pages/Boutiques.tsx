@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import PageHeader from '@/components/PageHeader';
 import Modal from '@/components/Modal';
 import Pagination from '@/components/Pagination';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Store, Users, Monitor, CalendarDays } from 'lucide-react';
 import type { Paginated, Boutique } from '@/lib/types';
 
 export default function Boutiques() {
@@ -31,42 +31,33 @@ export default function Boutiques() {
         actions={<button onClick={() => setShowCreate(true)} className="btn-primary"><Plus className="w-4 h-4" /> Nouvelle</button>}
       />
 
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-gray-500">
-              <th className="pb-3 font-medium">Nom</th>
-              <th className="pb-3 font-medium">Email contact</th>
-              <th className="pb-3 font-medium">Shopify</th>
-              <th className="pb-3 font-medium">Stats</th>
-              <th className="pb-3 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr><td colSpan={5} className="py-8 text-center text-gray-400">Chargement…</td></tr>
-            ) : data?.data.length === 0 ? (
-              <tr><td colSpan={5} className="py-8 text-center text-gray-400">Aucune boutique</td></tr>
-            ) : (
-              data?.data.map((b: Boutique) => (
-                <tr key={b.id} className="border-b last:border-0 hover:bg-gray-50">
-                  <td className="py-3 font-medium">{b.nom}</td>
-                  <td className="py-3 text-gray-600">{b.email_contact || '—'}</td>
-                  <td className="py-3 text-gray-600">{b.shopify_domain || '—'}</td>
-                  <td className="py-3 text-xs text-gray-500">
-                    {b.clientes_count ?? '?'} clientes · {b.miroirs_count ?? '?'} miroirs · {b.seances_count ?? '?'} séances
-                  </td>
-                  <td className="py-3">
-                    <button onClick={() => handleDelete(b)} className="p-2 text-gray-400 hover:text-danger">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {isLoading ? (
+        <p className="text-center py-8 text-gray-400">Chargement…</p>
+      ) : data?.data.length === 0 ? (
+        <p className="text-center py-8 text-gray-400">Aucune boutique</p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {data?.data.map((b: Boutique) => (
+            <div key={b.id} className="card flex flex-col items-center text-center gap-2 p-4 relative">
+              <button onClick={() => handleDelete(b)} className="absolute top-2 right-2 p-1 text-gray-300 hover:text-danger">
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Store className="w-5 h-5 text-primary" />
+              </div>
+              <div className="min-w-0 w-full">
+                <div className="font-semibold text-sm truncate">{b.nom}</div>
+                {b.email_contact && <p className="text-xs text-gray-400 truncate">{b.email_contact}</p>}
+              </div>
+              <div className="flex items-center justify-center gap-3 text-xs text-gray-500 mt-1">
+                <span className="flex items-center gap-0.5" title="Clients"><Users className="w-3 h-3" /> {b.clientes_count ?? 0}</span>
+                <span className="flex items-center gap-0.5" title="Miroirs"><Monitor className="w-3 h-3" /> {b.miroirs_count ?? 0}</span>
+                <span className="flex items-center gap-0.5" title="Séances"><CalendarDays className="w-3 h-3" /> {b.seances_count ?? 0}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {data && <Pagination page={page} lastPage={data.last_page} onPageChange={setPage} />}
 
@@ -76,7 +67,7 @@ export default function Boutiques() {
 }
 
 function CreateBoutiqueModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({ nom: '', email_contact: '', shopify_domain: '' });
+  const [form, setForm] = useState({ nom: '', email_contact: '' });
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -84,9 +75,9 @@ function CreateBoutiqueModal({ open, onClose, onCreated }: { open: boolean; onCl
     setLoading(true);
     try {
       await api('boutiques', { method: 'POST', body: JSON.stringify(form) });
-      setForm({ nom: '', email_contact: '', shopify_domain: '' });
+      setForm({ nom: '', email_contact: '' });
       onCreated();
-    } catch {}
+    } catch { }
     setLoading(false);
   };
 
@@ -100,10 +91,6 @@ function CreateBoutiqueModal({ open, onClose, onCreated }: { open: boolean; onCl
         <div>
           <label className="block text-sm font-medium mb-1">Email contact</label>
           <input type="email" value={form.email_contact} onChange={(e) => setForm({ ...form, email_contact: e.target.value })} className="input" />
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-1">Domaine Shopify</label>
-          <input value={form.shopify_domain} onChange={(e) => setForm({ ...form, shopify_domain: e.target.value })} className="input" placeholder="mon-shop.myshopify.com" />
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-secondary">Annuler</button>

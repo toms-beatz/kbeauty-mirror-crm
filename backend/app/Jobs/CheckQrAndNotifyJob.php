@@ -44,19 +44,28 @@ class CheckQrAndNotifyJob implements ShouldQueue
         }
 
         $payload = [
-            'seance_id'    => $seance->id,
-            'date_seance'  => $seance->date_debut?->toIso8601String(),
-            'boutique'     => $seance->boutique?->nom,
-            'rapport_pdf'  => $seance->rapport_pdf_path,
-            'rapport_url'  => $seance->rapport_url,
-            'prenom'       => $seance->cliente?->prenom,
-            'nom'          => $seance->cliente?->nom,
-            'email'        => $seance->cliente?->email,
+            'seance_id'        => $seance->id,
+            'date_seance'      => $seance->date_debut?->format('d/m/Y H:i'),
+            'boutique'         => $seance->boutique?->nom,
+            'rapport_pdf'      => $seance->rapport_pdf_path,
+            'rapport_url'      => $seance->rapport_url,
+            'cliente_prenom'   => $seance->cliente?->prenom,
+            'cliente_nom'      => $seance->cliente?->nom,
+            'cliente_email'    => $seance->cliente?->email,
         ];
 
         Log::info("CheckQrAndNotify: envoi webhook pour séance {$this->seanceId}", $payload);
+        Log::info("CheckQrAndNotify: URL = {$webhookUrl}");
 
-        Http::timeout(15)->post($webhookUrl, $payload);
+        $response = Http::timeout(15)->post($webhookUrl, $payload);
+
+        Log::info("CheckQrAndNotify: réponse HTTP {$response->status()}", [
+            'body' => $response->body(),
+        ]);
+
+        if (! $response->successful()) {
+            throw new \RuntimeException("Webhook failed: HTTP {$response->status()}");
+        }
 
         $seance->update(['email_envoye' => true]);
     }

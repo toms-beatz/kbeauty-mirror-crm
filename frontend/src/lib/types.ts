@@ -3,11 +3,7 @@ export interface User {
   name: string;
   email: string;
   is_admin: boolean;
-  boutiques: BoutiqueWithPivot[];
-}
-
-export interface BoutiqueWithPivot extends Boutique {
-  pivot: { role: "gerant" | "collaborateur" };
+  role: "gerant" | "collaborateur";
 }
 
 export interface Boutique {
@@ -51,6 +47,7 @@ export interface Seance {
   email_envoye: boolean;
   cliente?: Cliente;
   miroir?: Miroir;
+  boutique?: { id: string; nom: string };
   consentement?: Consentement;
   photos?: Photo[];
 }
@@ -78,15 +75,12 @@ export interface Miroir {
   en_ligne: boolean;
   derniere_activite: string | null;
   version_app: string | null;
-  config_id: string | null;
-  config?: ConfigMiroir | null;
+  boutique?: { id: string; nom: string };
   created_at: string;
 }
 
 export interface ConfigMiroir {
   id: string;
-  boutique_id: string;
-  miroir_id: string;
   couleur_primaire: string;
   couleur_fond: string;
   typographie: string;
@@ -108,10 +102,11 @@ export interface Consentement {
 export interface Media {
   id: string;
   boutique_id: string;
-  type: "video" | "image";
+  type: "video" | "image" | "youtube";
   chemin_fichier: string;
+  url_youtube: string | null;
   nom_affichage: string;
-  checksum: string;
+  checksum: string | null;
   ordre_affichage: number;
   actif: boolean;
   created_at: string;
@@ -123,21 +118,15 @@ export interface Produit {
   shopify_id: string | null;
   nom: string;
   description: string | null;
+  fournisseur: string | null;
   tags: string[];
   prix: number | null;
   url_produit: string | null;
   image_url: string | null;
   mis_en_avant: boolean;
   actif: boolean;
+  boutique?: { id: string; nom: string };
   created_at: string;
-}
-
-export interface BoutiqueUser {
-  id: string;
-  boutique_id: string;
-  user_id: string;
-  role: "gerant" | "collaborateur";
-  user?: { id: string; name: string; email: string };
 }
 
 export interface DashboardStats {

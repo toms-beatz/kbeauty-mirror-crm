@@ -5,8 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ConfigMiroir extends Model
 {
@@ -19,8 +17,6 @@ class ConfigMiroir extends Model
     const UPDATED_AT = "updated_at";
 
     protected $fillable = [
-        "boutique_id",
-        "miroir_id",
         "couleur_primaire",
         "couleur_fond",
         "typographie",
@@ -38,13 +34,17 @@ class ConfigMiroir extends Model
         ];
     }
 
-    public function boutique(): BelongsTo
+    /**
+     * Retourne la config globale unique (singleton).
+     */
+    public static function global(): self
     {
-        return $this->belongsTo(Boutique::class);
-    }
-
-    public function miroir(): BelongsTo
-    {
-        return $this->belongsTo(Miroir::class);
+        return static::firstOrCreate([], [
+            'couleur_primaire' => '#8b5cf6',
+            'couleur_fond' => '#ffffff',
+            'typographie' => 'Inter',
+            'fond_anime' => true,
+            'volume' => 50,
+        ]);
     }
 }

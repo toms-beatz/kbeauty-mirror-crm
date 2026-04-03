@@ -30,7 +30,7 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user' => $user->load('boutiques'),
+            'user' => $user,
         ]);
     }
 
@@ -42,6 +42,6 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json($request->user()->load('boutiques'));
+        return response()->json($request->user());
     }
 }

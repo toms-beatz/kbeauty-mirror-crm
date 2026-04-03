@@ -3,10 +3,13 @@ import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import Modal from '@/components/Modal';
+import { useDarkMode } from '@/hooks/useDarkMode';
+import { Moon, Sun } from 'lucide-react';
 
 export default function Login() {
   const { login, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const { isDark, toggleDark } = useDarkMode();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -63,12 +66,20 @@ export default function Login() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-offwhite px-4">
+      {/* Dark mode toggle */}
+      <button
+        onClick={toggleDark}
+        className="fixed top-4 right-4 p-2 rounded-lg text-gray-400 hover:text-primary dark:hover:text-primary-light hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+        title={isDark ? 'Mode clair' : 'Mode sombre'}
+      >
+        {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+      </button>
       {/* Logo */}
-      <div className="mb-10">
+      <div className="mb-8">
         <img
           src="/logo-kbeauty.svg"
           alt="K Beauty Cosmetics"
-          className="w-[480px] max-w-full h-auto"
+          className="w-[280px] max-w-full h-auto"
         />
       </div>
 
@@ -79,7 +90,7 @@ export default function Login() {
             <div className="bg-red-50 text-red-600 text-sm rounded-lg p-3">{error}</div>
           )}
           <div>
-            <label className="block text-sm font-medium text-dark mb-1">Email</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
             <input
               type="email"
               value={email}
@@ -92,7 +103,7 @@ export default function Login() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-dark mb-1">Mot de passe</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Mot de passe</label>
             <input
               type="password"
               value={password}
@@ -114,7 +125,7 @@ export default function Login() {
             <button
               type="button"
               onClick={openForgotModal}
-              className="text-sm text-dark underline hover:text-primary-dark"
+              className="text-sm text-gray-600 dark:text-gray-400 underline hover:text-primary dark:hover:text-primary-light"
             >
               Mot de passe oublié ?
             </button>

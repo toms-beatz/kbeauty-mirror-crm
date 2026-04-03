@@ -23,7 +23,6 @@ class Miroir extends Model
         'en_ligne',
         'derniere_activite',
         'version_app',
-        'config_id',
     ];
 
     protected function casts(): array
@@ -38,11 +37,6 @@ class Miroir extends Model
     public function boutique(): BelongsTo
     {
         return $this->belongsTo(Boutique::class);
-    }
-
-    public function config(): BelongsTo
-    {
-        return $this->belongsTo(ConfigMiroir::class, 'config_id');
     }
 
     public function seances(): HasMany

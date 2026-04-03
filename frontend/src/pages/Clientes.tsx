@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAllClientes, useDashboardStats } from '@/lib/hooks';
+import { useAllClientes, useDashboardStats, useBoutiquesList } from '@/lib/hooks';
 import { useAuth } from '@/lib/auth';
 import { api, getToken } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
@@ -121,8 +121,73 @@ export default function Clientes() {
         />
       </div>
 
-      {/* Table */}
-      <div className="card overflow-x-auto">
+      {/* Mobile filters (boutique + sexe) — hidden on md+ */}
+      <div className="flex gap-2 mb-3 md:hidden">
+        <select
+          value={boutiqueFilter}
+          onChange={(e) => { setBoutiqueFilter(e.target.value); setPage(1); }}
+          className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:border-[var(--color-primary)]"
+        >
+          <option value="">Toutes les boutiques</option>
+          {stats?.clients_per_boutique?.map((b) => (
+            <option key={b.id} value={b.id}>{stripKbeauty(b.nom)}</option>
+          ))}
+        </select>
+        <select
+          value={sexeFilter}
+          onChange={(e) => { setSexeFilter(e.target.value); setPage(1); }}
+          className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:border-[var(--color-primary)]"
+        >
+          <option value="">Tous</option>
+          <option value="F">Femme</option>
+          <option value="M">Homme</option>
+          <option value="Non précisé">Non précisé</option>
+        </select>
+      </div>
+
+      {/* Mobile cards — hidden on md+ */}
+      <div className="md:hidden space-y-3 mb-4">
+        {isLoading ? (
+          <div className="text-center py-8 text-gray-400">Chargement…</div>
+        ) : data?.data.length === 0 ? (
+          <div className="text-center py-8 text-gray-400">Aucun client trouvé</div>
+        ) : (
+          data?.data.map((c: any) => (
+            <div
+              key={c.id}
+              onClick={() => navigate(`/clients/${c.id}`)}
+              className="card cursor-pointer active:opacity-70 flex items-center gap-3 py-3 px-4"
+            >
+              <UserCircle className="w-10 h-10 flex-shrink-0" style={{ color: 'var(--color-primary)' }} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-sm" style={{ color: 'var(--color-primary-deeper)' }}>
+                    {c.prenom} {c.nom}
+                  </span>
+                  {c.sexe && (
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${SEXE_COLORS[c.sexe] || ''}`}>
+                      {SEXE_LABELS[c.sexe]}
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-3 flex-wrap mt-0.5">
+                  {c.boutique?.nom && (
+                    <span className="text-xs text-gray-500">{stripKbeauty(c.boutique.nom)}</span>
+                  )}
+                  {c.email && <span className="text-xs text-gray-500 truncate max-w-[160px]">{c.email}</span>}
+                </div>
+                <div className="flex gap-3 flex-wrap mt-0.5">
+                  {c.telephone && <span className="text-xs text-gray-400">{formatPhone(c.telephone)}</span>}
+                  {c.date_de_naissance && <span className="text-xs text-gray-400">{formatDob(c.date_de_naissance)}</span>}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Table — hidden on mobile */}
+      <div className="card overflow-x-auto hidden md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 text-left text-gray-500">
@@ -253,24 +318,34 @@ export default function Clientes() {
 }
 
 function CreateClienteModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({ prenom: '', nom: '', email: '', telephone: '', sexe: '', date_de_naissance: '' });
+  const { data: boutiques = [] } = useBoutiquesList();
+  const [form, setForm] = useState({ prenom: '', nom: '', email: '', telephone: '', sexe: '', date_de_naissance: '', boutique_id: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Pre-select first boutique when opening
+  useEffect(() => {
+    if (open && !form.boutique_id && boutiques.length > 0) {
+      setForm(f => ({ ...f, boutique_id: boutiques[0].id }));
+    }
+  }, [open, boutiques, form.boutique_id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     try {
+      const { boutique_id, ...rest } = form;
       await api('clientes', {
         method: 'POST',
         body: JSON.stringify({
-          ...form,
+          ...rest,
           date_de_naissance: form.date_de_naissance || null,
           sexe: form.sexe || 'Non précisé',
         }),
+        boutiqueId: boutique_id || undefined,
       });
-      setForm({ prenom: '', nom: '', email: '', telephone: '', sexe: '', date_de_naissance: '' });
+      setForm({ prenom: '', nom: '', email: '', telephone: '', sexe: '', date_de_naissance: '', boutique_id: boutiques[0]?.id ?? '' });
       onCreated();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erreur');
@@ -291,10 +366,21 @@ function CreateClienteModal({ open, onClose, onCreated }: { open: boolean; onClo
 
         {error && <div className="bg-red-50 text-red-600 text-sm rounded-xl p-3 text-center">{error}</div>}
 
+        {/* Boutique */}
+        <fieldset className="space-y-3">
+          <legend className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--color-primary-dark)' }}>Boutique</legend>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Boutique <span className="text-red-400">*</span></label>
+            <select value={form.boutique_id} onChange={(e) => setForm({ ...form, boutique_id: e.target.value })} className="input" required>
+              {boutiques.map(b => <option key={b.id} value={b.id}>{b.nom}</option>)}
+            </select>
+          </div>
+        </fieldset>
+
         {/* Identité */}
         <fieldset className="space-y-3">
           <legend className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--color-primary-dark)' }}>Identité</legend>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs text-gray-500 mb-1">Prénom <span className="text-red-400">*</span></label>
               <input value={form.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} className="input" placeholder="Chloé" required />
@@ -304,10 +390,10 @@ function CreateClienteModal({ open, onClose, onCreated }: { open: boolean; onClo
               <input value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} className="input" placeholder="Dubois" required />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="overflow-hidden">
               <label className="block text-xs text-gray-500 mb-1">Date de naissance</label>
-              <input type="date" value={form.date_de_naissance} onChange={(e) => setForm({ ...form, date_de_naissance: e.target.value })} className="input" />
+              <input type="date" value={form.date_de_naissance} onChange={(e) => setForm({ ...form, date_de_naissance: e.target.value })} className="input w-full min-w-0 max-w-full" />
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Sexe</label>
@@ -332,7 +418,18 @@ function CreateClienteModal({ open, onClose, onCreated }: { open: boolean; onClo
           </div>
           <div>
             <label className="block text-xs text-gray-500 mb-1">Téléphone</label>
-            <input value={form.telephone} onChange={(e) => setForm({ ...form, telephone: e.target.value })} className="input" placeholder="+33 6 12 34 56 78" />
+            <input value={form.telephone} onChange={(e) => {
+              let v = e.target.value.replace(/[^\d+\s]/g, '');
+              // Auto-format: 0X → 0X XX XX XX XX, +33X → +33 X XX XX XX
+              const digits = v.replace(/\D/g, '');
+              if (v.startsWith('+33') && digits.length <= 11) {
+                const d = digits.slice(2); // after 33
+                v = '+33' + (d[0] ? ' ' + d[0] : '') + (d.length > 1 ? ' ' + d.slice(1, 3) : '') + (d.length > 3 ? ' ' + d.slice(3, 5) : '') + (d.length > 5 ? ' ' + d.slice(5, 7) : '') + (d.length > 7 ? ' ' + d.slice(7, 9) : '');
+              } else if (v.startsWith('0') && digits.length <= 10) {
+                v = digits.slice(0, 2) + (digits.length > 2 ? ' ' + digits.slice(2, 4) : '') + (digits.length > 4 ? ' ' + digits.slice(4, 6) : '') + (digits.length > 6 ? ' ' + digits.slice(6, 8) : '') + (digits.length > 8 ? ' ' + digits.slice(8, 10) : '');
+              }
+              setForm({ ...form, telephone: v.trimEnd() });
+            }} className="input" placeholder="+33 6 12 34 56 78" pattern="(\+33\s?\d(\s?\d{2}){4}|0\d(\s?\d{2}){4})" title="Format: +33 6 12 34 56 78 ou 06 12 34 56 78" />
           </div>
         </fieldset>
 

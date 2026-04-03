@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Crm;
 
 use App\Http\Controllers\Controller;
-use App\Models\ConfigMiroir;
 use App\Models\Miroir;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,16 +12,20 @@ class MiroirController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $boutiqueId = $request->attributes->get('boutique_id');
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
 
         return response()->json(
-            Miroir::where('boutique_id', $boutiqueId)->with('config')->get()
+            Miroir::whereIn('boutique_id', $boutiqueIds)->with(['boutique:id,nom'])->get()
         );
     }
 
     public function store(Request $request): JsonResponse
     {
-        $boutiqueId = $request->attributes->get('boutique_id');
+        $boutiqueId = $request->attributes->get('boutique_id') ?? $request->input('boutique_id');
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
+        if (!$boutiqueId || !in_array($boutiqueId, $boutiqueIds)) {
+            return response()->json(['message' => 'boutique_id requis'], 400);
+        }
 
         $data = $request->validate([
             'nom' => 'required|string|max:100',
@@ -40,7 +43,7 @@ class MiroirController extends Controller
     public function show(Request $request, Miroir $miroir): JsonResponse
     {
         $this->authorizeBoutique($request, $miroir);
-        return response()->json($miroir->load('config'));
+        return response()->json($miroir);
     }
 
     public function update(Request $request, Miroir $miroir): JsonResponse
@@ -62,36 +65,10 @@ class MiroirController extends Controller
         return response()->json(null, 204);
     }
 
-    public function updateConfig(Request $request, Miroir $miroir): JsonResponse
-    {
-        $this->authorizeBoutique($request, $miroir);
-
-        $data = $request->validate([
-            'couleur_primaire' => 'sometimes|string|max:7',
-            'couleur_fond' => 'sometimes|string|max:7',
-            'typographie' => 'sometimes|string|max:50',
-            'fond_anime' => 'sometimes|boolean',
-            'theme_fond_anime' => 'nullable|string|max:50',
-            'logo_url' => 'nullable|string|max:500',
-            'volume' => 'sometimes|integer|min:0|max:100',
-        ]);
-
-        $config = $miroir->config;
-        if ($config) {
-            $config->update($data);
-        } else {
-            $data['boutique_id'] = $miroir->boutique_id;
-            $data['miroir_id'] = $miroir->id;
-            $config = ConfigMiroir::create($data);
-            $miroir->update(['config_id' => $config->id]);
-        }
-
-        return response()->json($config);
-    }
-
     private function authorizeBoutique(Request $request, Miroir $miroir): void
     {
-        if ($miroir->boutique_id !== $request->attributes->get('boutique_id')) {
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
+        if (!in_array($miroir->boutique_id, $boutiqueIds)) {
             abort(403, 'Accès interdit');
         }
     }

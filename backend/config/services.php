@@ -45,4 +45,14 @@ return [
         'webhook_url' => env('NOCODEUR_WEBHOOK_URL'),
     ],
 
+    'shopify' => [
+        'domain' => env('SHOPIFY_DOMAIN'),
+        'access_token' => env('SHOPIFY_ACCESS_TOKEN'),
+    ],
+
+    'test' => [
+        // Development only: email of the test client used by POST /api/seances/test
+        'client_email' => env('TEST_CLIENT_EMAIL', 'admin@kbeauty.fr'),
+    ],
+
 ];

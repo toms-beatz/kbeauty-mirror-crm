@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Miroir;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
+use App\Models\Consentement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,7 +24,23 @@ class ClienteController extends Controller
             });
         }
 
-        return response()->json($query->orderBy('nom')->get());
+        $clientes = $query->orderBy('nom')->get();
+
+        // Attach the latest active consent for each client so the mirror
+        // can skip the consent screen for returning clients.
+        $clienteIds = $clientes->pluck('id');
+        $consentements = Consentement::whereIn('cliente_id', $clienteIds)
+            ->whereNull('date_revocation')
+            ->orderByDesc('date_consentement')
+            ->get()
+            ->keyBy('cliente_id');
+
+        $clientes = $clientes->map(function ($c) use ($consentements) {
+            $c->consentement_actif = $consentements->get($c->id);
+            return $c;
+        });
+
+        return response()->json($clientes);
     }
 
     public function store(Request $request): JsonResponse

@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useDashboardStats } from '@/lib/hooks';
+import { useDarkMode } from '@/hooks/useDarkMode';
 import { api } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import echo from '@/lib/echo';
 import PageHeader from '@/components/PageHeader';
 import StatusBadge from '@/components/StatusBadge';
 import {
@@ -9,18 +12,50 @@ import {
 } from 'recharts';
 import { Users, Activity, Monitor, AlertTriangle, ChevronDown, FlaskConical, Loader2 } from 'lucide-react';
 
-// Theme-based palette
-const THEME = {
-  primary: '#d4a38e',
-  primaryLight: '#e8c9b5',
-  primaryDark: '#c5907b',
-  primaryDeeper: '#a67b66',
-  accent: '#c5907b',
-  success: '#10b981',
-  danger: '#ef4444',
+// Palette beige/rosé — dégradé du plus clair au plus foncé (light mode)
+const LIGHT = {
+  c1: '#f5e6dd', // crème très clair
+  c2: '#eecbb5', // beige clair
+  c3: '#d4a38e', // rosé moyen (brand primary)
+  c4: '#c5907b', // rosé soutenu
+  c5: '#a67b66', // brun rosé
+  c6: '#855c4a', // brun foncé
 };
-const COLORS = [THEME.primary, THEME.primaryDark, THEME.primaryDeeper, THEME.primaryLight, THEME.accent, THEME.success];
-const GENDER_COLORS: Record<string, string> = { F: THEME.primary, M: THEME.primaryDeeper, 'Non précisé': THEME.primaryLight };
+
+// Dark mode : les mêmes teintes mais plus saturées/lumineuses sur fond sombre
+const DARK = {
+  c1: '#f7d4c0', // pêche clair
+  c2: '#f0b89a', // abricot
+  c3: '#e89270', // saumon
+  c4: '#d4704d', // terracotta
+  c5: '#b8503a', // rouille
+  c6: '#8c3626', // brun rouge
+};
+
+const LIGHT_COLORS = [LIGHT.c3, LIGHT.c5, LIGHT.c1, LIGHT.c6, LIGHT.c2, LIGHT.c4];
+const DARK_COLORS = [DARK.c3, DARK.c1, DARK.c5, DARK.c2, DARK.c6, DARK.c4];
+
+const LIGHT_GENDER: Record<string, string> = { F: LIGHT.c3, M: LIGHT.c5, 'Non précisé': LIGHT.c1 };
+const DARK_GENDER: Record<string, string> = { F: DARK.c3, M: DARK.c5, 'Non précisé': DARK.c1 };
+
+// Tooltip personnalisé dark-aware
+function ChartTooltip({ active, payload, label, isDark }: any) {
+  if (!active || !payload?.length) return null;
+  const bg = isDark ? '#1e1714' : '#ffffff';
+  const border = isDark ? '#2e2220' : '#e5e7eb';
+  const color = isDark ? '#f0e8e3' : '#111827';
+  const muted = isDark ? '#9a8277' : '#6b7280';
+  return (
+    <div style={{ background: bg, border: `1px solid ${border}`, borderRadius: 8, padding: '8px 12px', color, boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}>
+      {label && <div style={{ fontSize: 12, color: muted, marginBottom: 4 }}>{label}</div>}
+      {payload.map((p: any, i: number) => (
+        <div key={i} style={{ fontSize: 13, fontWeight: 600, color: p.color || color }}>
+          {p.name ? `${p.name} : ` : ''}{p.value}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function KpiCard({ icon: Icon, label, value, color }: { icon: typeof Users; label: string; value: string | number; color: string }) {
   return (
@@ -29,7 +64,7 @@ function KpiCard({ icon: Icon, label, value, color }: { icon: typeof Users; labe
         <Icon className="w-6 h-6 text-white" />
       </div>
       <div>
-        <div className="text-2xl font-bold">{value}</div>
+        <div className="text-2xl font-bold" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{value}</div>
         <div className="text-sm text-gray-500">{label}</div>
       </div>
     </div>
@@ -38,6 +73,26 @@ function KpiCard({ icon: Icon, label, value, color }: { icon: typeof Users; labe
 
 export default function Dashboard() {
   const { data: stats } = useDashboardStats();
+  const { isDark } = useDarkMode();
+  const qc = useQueryClient();
+
+  // Temps réel : re-fetch les stats quand un miroir change de statut
+  useEffect(() => {
+    const cb = () => {
+      qc.invalidateQueries({ queryKey: ['dashboard-stats'] });
+    };
+    echo.channel('miroirs').listen('.MiroirStatusChanged', cb);
+    return () => {
+      // stopListening seulement — ne pas quitter le channel (partagé avec Miroirs.tsx)
+      echo.channel('miroirs').stopListening('.MiroirStatusChanged', cb);
+    };
+  }, [qc]);
+  const THEME = isDark ? DARK : LIGHT;
+  const COLORS = isDark ? DARK_COLORS : LIGHT_COLORS;
+  const GENDER = isDark ? DARK_GENDER : LIGHT_GENDER;
+  const gridStroke = isDark ? '#2e2220' : '#e5e7eb';
+  const tickColor = isDark ? '#9a8277' : '#6b7280';
+  const cursorStyle = { fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' };
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -62,7 +117,7 @@ export default function Dashboard() {
   const genderData = (stats?.gender_distribution || []).map((g) => ({
     ...g,
     label: genderLabels[g.sexe] || g.sexe,
-    fill: GENDER_COLORS[g.sexe] || '#6366f1',
+    fill: GENDER[g.sexe] || COLORS[2],
   }));
 
   // Weekly bar chart from backend data
@@ -117,7 +172,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-6">
 
 
         {/* Bar chart – Clients par boutique */}
@@ -125,12 +180,16 @@ export default function Dashboard() {
           <h3 className="font-semibold mb-4">Clients par boutique</h3>
           {stats?.clients_per_boutique && stats.clients_per_boutique.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={stats.clients_per_boutique}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="nom" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="count" name="Clients" fill={THEME.primaryDark} radius={[6, 6, 0, 0]} />
+              <BarChart data={stats.clients_per_boutique.map(b => ({ ...b, ville: b.nom.replace(/Kbeauty\s*/i, '').trim() }))}>
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="ville" tick={{ fontSize: 12, fill: tickColor }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: tickColor }} />
+                <Tooltip content={<ChartTooltip isDark={isDark} />} cursor={cursorStyle} />
+                <Bar dataKey="count" name="Clients" radius={[6, 6, 0, 0]}>
+                  {(stats?.clients_per_boutique || []).map((_, i) => (
+                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -145,11 +204,22 @@ export default function Dashboard() {
           <h3 className="font-semibold mb-4">Séances — 7 derniers jours</h3>
           <ResponsiveContainer width="100%" height={250}>
             <BarChart data={weekData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-              <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Bar dataKey="count" fill={THEME.primary} radius={[6, 6, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: tickColor }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: tickColor }} />
+              <Tooltip content={<ChartTooltip isDark={isDark} />} cursor={cursorStyle} />
+              <Bar dataKey="count" name="Séances" radius={[6, 6, 0, 0]}>
+                {weekData.map((entry, i) => {
+                  const intensity = weekData.length > 1 ? i / (weekData.length - 1) : 0.5;
+                  // Gradient 100% beige/rosé : crème clair → brun rosé foncé
+                  const light = isDark ? [247, 212, 192] : [245, 230, 221]; // c1-ish
+                  const dark = isDark ? [140, 54, 38] : [133, 92, 74]; // c6-ish
+                  const r = Math.round(light[0] + (dark[0] - light[0]) * intensity);
+                  const g = Math.round(light[1] + (dark[1] - light[1]) * intensity);
+                  const b = Math.round(light[2] + (dark[2] - light[2]) * intensity);
+                  return <Cell key={i} fill={`rgb(${r},${g},${b})`} />;
+                })}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -160,11 +230,15 @@ export default function Dashboard() {
           {stats?.age_distribution && stats.age_distribution.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={stats.age_distribution}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="tranche" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="count" name="Clients" fill={THEME.primaryDeeper} radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="tranche" tick={{ fontSize: 12, fill: tickColor }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: tickColor }} />
+                <Tooltip content={<ChartTooltip isDark={isDark} />} cursor={cursorStyle} />
+                <Bar dataKey="count" name="Clients" radius={[6, 6, 0, 0]}>
+                  {(stats?.age_distribution || []).map((_, i) => (
+                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -180,13 +254,16 @@ export default function Dashboard() {
           {genderData.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
-                <Pie data={genderData} dataKey="count" nameKey="label" cx="50%" cy="50%" outerRadius={80} label>
+                <Pie data={genderData} dataKey="count" nameKey="label" cx="50%" cy="50%" outerRadius={80}
+                  label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
+                  labelLine={{ stroke: tickColor }}
+                >
                   {genderData.map((g, i) => (
                     <Cell key={i} fill={g.fill} />
                   ))}
                 </Pie>
-                <Tooltip />
-                <Legend />
+                <Tooltip content={<ChartTooltip isDark={isDark} />} cursor={cursorStyle} />
+                <Legend wrapperStyle={{ color: tickColor, fontSize: 13 }} />
               </PieChart>
             </ResponsiveContainer>
           ) : (
@@ -211,7 +288,7 @@ export default function Dashboard() {
               try {
                 const res = await api<{ message: string }>('seances/test', { method: 'POST' });
                 setTestMsg({ ok: true, text: res.message });
-                setCountdown(60);
+                setCountdown(3);
                 clearInterval(timerRef.current);
                 timerRef.current = setInterval(() => setCountdown(prev => prev !== null ? prev - 1 : null), 1000);
               } catch (e: any) {

@@ -11,7 +11,7 @@ class BoutiqueController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(Boutique::paginate(25));
+        return response()->json(Boutique::withCount(['clientes', 'miroirs', 'seances'])->paginate(25));
     }
 
     public function store(Request $request): JsonResponse
@@ -19,8 +19,6 @@ class BoutiqueController extends Controller
         $data = $request->validate([
             'nom' => 'required|string|max:150',
             'email_contact' => 'nullable|email|max:255',
-            'shopify_domain' => 'nullable|string|max:255',
-            'shopify_access_token' => 'nullable|string|max:255',
         ]);
 
         return response()->json(Boutique::create($data), 201);
@@ -36,8 +34,6 @@ class BoutiqueController extends Controller
         $data = $request->validate([
             'nom' => 'sometimes|string|max:150',
             'email_contact' => 'nullable|email|max:255',
-            'shopify_domain' => 'nullable|string|max:255',
-            'shopify_access_token' => 'nullable|string|max:255',
         ]);
 
         $boutique->update($data);

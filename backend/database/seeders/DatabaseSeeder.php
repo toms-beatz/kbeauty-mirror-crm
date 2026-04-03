@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Boutique;
-use App\Models\BoutiqueUser;
 use App\Models\Cliente;
 use App\Models\ConfigMiroir;
 use App\Models\Consentement;
@@ -26,6 +25,7 @@ class DatabaseSeeder extends Seeder
             'email'    => 'admin@kbeauty.fr',
             'password' => Hash::make('password'),
             'is_admin' => true,
+            'role'     => 'gerant',
         ]);
 
         $gerant1 = User::create([
@@ -33,6 +33,7 @@ class DatabaseSeeder extends Seeder
             'email'    => 'sophie@kbeauty.fr',
             'password' => Hash::make('password'),
             'is_admin' => false,
+            'role'     => 'gerant',
         ]);
 
         $gerant2 = User::create([
@@ -40,6 +41,7 @@ class DatabaseSeeder extends Seeder
             'email'    => 'julie@kbeauty.fr',
             'password' => Hash::make('password'),
             'is_admin' => false,
+            'role'     => 'gerant',
         ]);
 
         $collab = User::create([
@@ -47,6 +49,7 @@ class DatabaseSeeder extends Seeder
             'email'    => 'emma@kbeauty.fr',
             'password' => Hash::make('password'),
             'is_admin' => false,
+            'role'     => 'collaborateur',
         ]);
 
         // ── Boutiques ─────────────────────────────────────────
@@ -64,16 +67,6 @@ class DatabaseSeeder extends Seeder
             'nom'           => 'Kbeauty Bordeaux',
             'email_contact' => 'bordeaux@kbeauty.fr',
         ]);
-
-        // ── Boutique ↔ User ───────────────────────────────────
-        BoutiqueUser::create(['boutique_id' => $boutiqueParis->id, 'user_id' => $admin->id, 'role' => 'gerant']);
-        BoutiqueUser::create(['boutique_id' => $boutiqueLyon->id, 'user_id' => $admin->id, 'role' => 'gerant']);
-        BoutiqueUser::create(['boutique_id' => $boutiqueBordeaux->id, 'user_id' => $admin->id, 'role' => 'gerant']);
-
-        BoutiqueUser::create(['boutique_id' => $boutiqueParis->id, 'user_id' => $gerant1->id, 'role' => 'gerant']);
-        BoutiqueUser::create(['boutique_id' => $boutiqueLyon->id, 'user_id' => $gerant2->id, 'role' => 'gerant']);
-        BoutiqueUser::create(['boutique_id' => $boutiqueParis->id, 'user_id' => $collab->id, 'role' => 'collaborateur']);
-        BoutiqueUser::create(['boutique_id' => $boutiqueBordeaux->id, 'user_id' => $gerant2->id, 'role' => 'gerant']);
 
         // ── Config Miroir ─────────────────────────────────────
         $configParis = ConfigMiroir::create([

@@ -12,6 +12,7 @@ services:
       VITE_REVERB_HOST: ws-kbeauty.a3n.fr
       VITE_REVERB_PORT: "443"
       VITE_REVERB_SCHEME: https
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
     depends_on:
       - backend
     labels:
@@ -54,6 +55,7 @@ services:
       REVERB_HOST: reverb
       REVERB_PORT: "8080"
       REVERB_SCHEME: http
+      BROADCAST_CONNECTION: reverb
       FRONTEND_URL: https://crm-kbeauty.a3n.fr
     depends_on:
       postgres:
@@ -142,6 +144,37 @@ services:
     networks:
       - kbeauty
 
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend/Dockerfile
+    command: php artisan schedule:work
+    restart: unless-stopped
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      APP_ENV: local
+      APP_KEY: ${APP_KEY}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REVERB_APP_ID: ${REVERB_APP_ID}
+      REVERB_APP_KEY: ${REVERB_APP_KEY}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET}
+      REVERB_HOST: reverb
+      REVERB_PORT: "8080"
+      REVERB_SCHEME: http
+      BROADCAST_CONNECTION: reverb
+    depends_on:
+      - backend
+      - redis
+    networks:
+      - kbeauty
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -168,6 +201,25 @@ services:
       - redis_data:/data
     networks:
       - kbeauty
+
+  ia-service:
+    build: ./ia-service
+    restart: unless-stopped
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+      MIRROR_SHARED_SECRET: ${MIRROR_SHARED_SECRET}
+      IA_MODEL: ${IA_MODEL:-gpt-4o-mini}
+      PORT: "3002"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.kbeauty-ia.rule=Host(`ia-kbeauty.a3n.fr`)"
+      - "traefik.http.routers.kbeauty-ia.entrypoints=websecure"
+      - "traefik.http.routers.kbeauty-ia.tls=true"
+      - "traefik.http.routers.kbeauty-ia.tls.certresolver=letsencrypt"
+      - "traefik.http.services.kbeauty-ia.loadbalancer.server.port=3002"
+    networks:
+      - kbeauty
+      - admin_proxy
 
 volumes:
   postgres_data:

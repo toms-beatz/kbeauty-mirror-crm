@@ -19,6 +19,7 @@ class Media extends Model
         "boutique_id",
         "type",
         "chemin_fichier",
+        "url_youtube",
         "nom_affichage",
         "checksum",
         "ordre_affichage",

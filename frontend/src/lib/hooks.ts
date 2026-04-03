@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "./api";
+import { api, getBoutiqueId } from "./api";
 import type {
   Paginated,
   Cliente,
@@ -7,14 +7,19 @@ import type {
   Miroir,
   Media,
   Produit,
-  BoutiqueUser,
+  User,
   Boutique,
   DashboardStats,
 } from "./types";
 
+/** Returns current boutique scope for query keys */
+function bk() {
+  return getBoutiqueId() || "none";
+}
+
 export function useClientes(page = 1, search = "") {
   return useQuery({
-    queryKey: ["clientes", page, search],
+    queryKey: ["clientes", bk(), page, search],
     queryFn: () =>
       api<Paginated<Cliente>>("clientes", {
         params: { page: String(page), ...(search ? { search } : {}) },
@@ -33,7 +38,7 @@ export function useAllClientes(
   } = {},
 ) {
   return useQuery({
-    queryKey: ["clientes-all", page, search, filters],
+    queryKey: ["clientes-all", bk(), page, search, filters],
     queryFn: () => {
       const params: Record<string, string> = { page: String(page) };
       if (search) params.search = search;
@@ -50,7 +55,7 @@ export function useAllClientes(
 
 export function useDashboardStats() {
   return useQuery({
-    queryKey: ["dashboard-stats"],
+    queryKey: ["dashboard-stats", bk()],
     queryFn: () => api<DashboardStats>("dashboard/stats"),
   });
 }
@@ -74,7 +79,7 @@ export function useClienteSeances(id: string, page = 1) {
 
 export function useSeances(page = 1) {
   return useQuery({
-    queryKey: ["seances", page],
+    queryKey: ["seances", bk(), page],
     queryFn: () =>
       api<Paginated<Seance>>("seances", { params: { page: String(page) } }),
   });
@@ -89,31 +94,33 @@ export function useSeance(id: string) {
 
 export function useMiroirs() {
   return useQuery({
-    queryKey: ["miroirs"],
+    queryKey: ["miroirs", bk()],
     queryFn: () => api<Miroir[]>("miroirs"),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000, // fallback — WebSocket couvre les mises à jour temps réel
   });
 }
 
 export function useMedias() {
   return useQuery({
-    queryKey: ["medias"],
+    queryKey: ["medias", bk()],
     queryFn: () => api<Media[]>("medias"),
   });
 }
 
-export function useProduits(page = 1) {
+export function useProduits(page = 1, filters?: Record<string, string>) {
   return useQuery({
-    queryKey: ["produits", page],
+    queryKey: ["produits", bk(), page, filters],
     queryFn: () =>
-      api<Paginated<Produit>>("produits", { params: { page: String(page) } }),
+      api<Paginated<Produit>>("produits", {
+        params: { page: String(page), ...filters },
+      }),
   });
 }
 
-export function useBoutiqueUsers() {
+export function useUsers() {
   return useQuery({
-    queryKey: ["boutique-users"],
-    queryFn: () => api<BoutiqueUser[]>("boutique-users"),
+    queryKey: ["users"],
+    queryFn: () => api<User[]>("users"),
   });
 }
 
@@ -123,6 +130,13 @@ export function useBoutiques(page = 1) {
     queryFn: () =>
       api<Paginated<Boutique>>("boutiques", { params: { page: String(page) } }),
     enabled: false,
+  });
+}
+
+export function useBoutiquesList() {
+  return useQuery({
+    queryKey: ["boutiques-list"],
+    queryFn: () => api<{ id: string; nom: string }[]>("boutiques/list"),
   });
 }
 

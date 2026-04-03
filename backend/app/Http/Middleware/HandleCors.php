@@ -13,7 +13,6 @@ class HandleCors
         $allowedOrigins = array_filter([
             config('app.frontend_url'),
             env('FRONTEND_URL'),
-            'https://crm-kbeauty.a3n.fr',
         ]);
 
         $origin = $request->header('Origin');

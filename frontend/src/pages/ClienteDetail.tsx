@@ -138,14 +138,20 @@ export default function ClienteDetail() {
           )}
         </div>
 
-        <div className="flex gap-6">
-          {/* Large user icon */}
-          <div className="flex-shrink-0 flex items-center">
-            <UserCircle className="w-24 h-24" style={{ color: 'var(--color-primary)' }} />
+        <div className="flex gap-4 sm:gap-6 flex-col sm:flex-row items-center sm:items-start">
+          {/* Avatar */}
+          <div className="flex-shrink-0 flex flex-col items-center gap-1">
+            <UserCircle className="w-16 h-16 sm:w-24 sm:h-24" style={{ color: 'var(--color-primary)' }} />
+            {!editing && (
+              <div className="sm:hidden text-center">
+                <p className="font-semibold text-base" style={{ color: 'var(--color-primary-deeper)' }}>{cliente.prenom} {cliente.nom}</p>
+                {cliente.boutique && <p className="text-xs text-gray-500">{stripKbeauty(cliente.boutique.nom)}</p>}
+              </div>
+            )}
           </div>
 
           {/* Fields grid */}
-          <div className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
             <div>
               <label className="text-xs text-gray-500 block mb-1">Prénom</label>
               {editing ? (

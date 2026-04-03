@@ -16,11 +16,11 @@ class SeanceController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $boutiqueId = $request->attributes->get('boutique_id');
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
 
         return response()->json(
-            Seance::where('boutique_id', $boutiqueId)
-                ->with(['cliente:id,prenom,nom', 'miroir:id,nom'])
+            Seance::whereIn('boutique_id', $boutiqueIds)
+                ->with(['cliente:id,prenom,nom,boutique_id', 'miroir:id,nom', 'boutique:id,nom'])
                 ->latest('date_debut')
                 ->paginate(25)
         );
@@ -28,7 +28,8 @@ class SeanceController extends Controller
 
     public function show(Request $request, Seance $seance): JsonResponse
     {
-        if ($seance->boutique_id !== $request->attributes->get('boutique_id')) {
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
+        if (!in_array($seance->boutique_id, $boutiqueIds)) {
             abort(403, 'Accès interdit');
         }
 
@@ -39,7 +40,8 @@ class SeanceController extends Controller
 
     public function triggerN8n(Request $request, Seance $seance): JsonResponse
     {
-        if ($seance->boutique_id !== $request->attributes->get('boutique_id')) {
+        $boutiqueIds = $request->attributes->get('boutique_ids', []);
+        if (!in_array($seance->boutique_id, $boutiqueIds)) {
             abort(403, 'Accès interdit');
         }
 
@@ -65,10 +67,11 @@ class SeanceController extends Controller
 
     public function testSeance(Request $request): JsonResponse
     {
-        $cliente = Cliente::where('email', 'thomas.mazeau@icloud.com')->first();
+        $testEmail = config('services.test.client_email');
+        $cliente = Cliente::where('email', $testEmail)->first();
 
         if (! $cliente) {
-            return response()->json(['message' => 'Client test introuvable (thomas.mazeau@icloud.com)'], 404);
+            return response()->json(['message' => "Client test introuvable ({$testEmail})"], 404);
         }
 
         $miroir = Miroir::where('boutique_id', $cliente->boutique_id)->first();
@@ -91,13 +94,13 @@ class SeanceController extends Controller
             'consentement_id' => $consentement->id,
             'date_debut'      => now()->subMinutes(30),
             'date_fin'        => now(),
-            'rapport_pdf_path' => 'rapports/test-rapport.pdf',
-            'rapport_url'     => 'https://api-kbeauty.a3n.fr/rapports/test-rapport.pdf',
+            'rapport_pdf_path' => 'pdf/analyse_capilaire.pdf',
+            'rapport_url'     => config('app.url') . '/pdf/analyse_capilaire.pdf',
             'email_envoye'    => false,
         ]);
 
         CheckQrAndNotifyJob::dispatch($seance->id)
-            ->delay(now()->addMinute());
+            ->delay(now()->addSeconds(10));
 
         return response()->json([
             'message' => 'Séance test créée — webhook dans ~1 min si QR non scanné',

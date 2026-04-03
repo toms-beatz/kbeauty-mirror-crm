@@ -29,12 +29,30 @@ class MiroirAuthController extends Controller
             'derniere_activite' => now(),
         ]);
 
-        $miroir->tokens()->delete();
-        $token = $miroir->createToken('miroir', ['miroir'], now()->addDay())->plainTextToken;
+        \App\Events\MiroirStatusChanged::dispatch($miroir->fresh());
+
+        // Supprime uniquement les tokens expirés, pas tous — évite la race condition
+        // quand reAuthenticate() est appelée deux fois en parallèle
+        $miroir->tokens()->where('expires_at', '<', now())->delete();
+        $token = $miroir->createToken('miroir', ['miroir'], now()->addYear())->plainTextToken;
+
+        $medias = \App\Models\Media::where('boutique_id', $miroir->boutique_id)
+            ->where('actif', true)
+            ->orderBy('ordre_affichage')
+            ->get(['id', 'type', 'chemin_fichier', 'nom_affichage', 'checksum']);
+
+        $produits = \App\Models\Produit::where('boutique_id', $miroir->boutique_id)
+            ->where('actif', true)
+            ->orderByDesc('mis_en_avant')
+            ->orderBy('nom')
+            ->get();
 
         return response()->json([
             'token' => $token,
-            'miroir' => $miroir->load('config'),
+            'miroir' => $miroir,
+            'config' => \App\Models\ConfigMiroir::global(),
+            'medias' => $medias,
+            'produits' => $produits,
             'boutique_id' => $miroir->boutique_id,
         ]);
     }

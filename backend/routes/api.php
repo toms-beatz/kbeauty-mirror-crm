@@ -33,8 +33,26 @@ Route::prefix('miroir')->middleware('auth:sanctum')->group(function () {
     Route::post('seances', [MiroirApi\SeanceController::class, 'store']);
     Route::patch('seances/{seance}', [MiroirApi\SeanceController::class, 'update']);
     Route::post('seances/{seance}/fin', [MiroirApi\SeanceController::class, 'fin']);
+    Route::get('seances/{seance}', [MiroirApi\SeanceController::class, 'show']);
+    Route::get('seances/{seance}/rapport', [MiroirApi\SeanceController::class, 'rapport']);
     Route::post('photos', [MiroirApi\PhotoController::class, 'store']);
+    Route::patch('photos/{photo}', [MiroirApi\PhotoController::class, 'update']);
     Route::get('config', [MiroirApi\ConfigController::class, 'show']);
+    Route::post('heartbeat', function (\Illuminate\Http\Request $request) {
+        $miroir = $request->user();
+        $wasOffline = !$miroir->en_ligne; // capturer AVANT update (syncOriginal écrase getOriginal)
+        $miroir->update(['en_ligne' => true, 'derniere_activite' => now()]);
+        if ($wasOffline) {
+            \App\Events\MiroirStatusChanged::dispatch($miroir->fresh());
+        }
+        return response()->json(['ok' => true]);
+    });
+    Route::post('offline', function (\Illuminate\Http\Request $request) {
+        $miroir = $request->user();
+        $miroir->update(['en_ligne' => false]);
+        \App\Events\MiroirStatusChanged::dispatch($miroir->fresh());
+        return response()->json(['ok' => true]);
+    });
     Route::get('produits', [MiroirApi\ProduitController::class, 'index']);
 });
 
@@ -56,6 +74,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('clientes/detail/{cliente}/seances', [Crm\ClienteController::class, 'seancesAll']);
     Route::post('seances/test', [Crm\SeanceController::class, 'testSeance']);
 
+    // Boutiques list — accessible à tous les users connectés
+    Route::get('boutiques/list', function () {
+        return response()->json(\App\Models\Boutique::orderBy('nom')->get(['id', 'nom']));
+    });
+
     // Super-admin
     Route::middleware('role:super-admin')->group(function () {
         Route::apiResource('boutiques', Crm\BoutiqueController::class);
@@ -68,7 +91,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('clientes/{cliente}', [Crm\ClienteController::class, 'destroy']);
 
         Route::apiResource('miroirs', Crm\MiroirController::class);
-        Route::patch('miroirs/{miroir}/config', [Crm\MiroirController::class, 'updateConfig']);
+
+        Route::get('config-miroir', [Crm\ConfigMiroirController::class, 'show']);
+        Route::patch('config-miroir', [Crm\ConfigMiroirController::class, 'update']);
 
         Route::apiResource('medias', Crm\MediaController::class);
         Route::patch('medias/reorder', [Crm\MediaController::class, 'reorder']);
@@ -76,10 +101,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('produits', Crm\ProduitController::class)->except(['index']);
         Route::post('produits/sync-shopify', [Crm\ProduitController::class, 'syncShopify']);
 
-        Route::apiResource('boutique-users', Crm\BoutiqueUserController::class);
+        Route::apiResource('users', Crm\UserController::class)->only(['index', 'update', 'destroy']);
 
         Route::post('export/shopify', [Crm\ExportController::class, 'shopify']);
         Route::get('export/csv', [Crm\ExportController::class, 'csv']);
+
+        // RGPD — gérant only
+        Route::patch('consentements/{consentement}/revoquer', [Crm\ConsentementController::class, 'revoquer']);
+        Route::get('clientes/detail/{cliente}/export-rgpd', [Crm\RgpdController::class, 'exportPersonalData']);
+        Route::post('clientes/detail/{cliente}/anonymiser', [Crm\RgpdController::class, 'anonymiser']);
     });
 
     // Gérant + Collaborateur (lecture)
@@ -87,9 +117,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('clientes', [Crm\ClienteController::class, 'index']);
         Route::get('clientes/{cliente}', [Crm\ClienteController::class, 'show']);
         Route::get('clientes/{cliente}/seances', [Crm\ClienteController::class, 'seances']);
+        Route::get('clientes/detail/{cliente}/consentements', [Crm\ConsentementController::class, 'index']);
         Route::get('seances', [Crm\SeanceController::class, 'index']);
         Route::get('seances/{seance}', [Crm\SeanceController::class, 'show']);
         Route::post('seances/{seance}/trigger-n8n', [Crm\SeanceController::class, 'triggerN8n']);
+        Route::patch('photos/{photo}/diagnostic', [Crm\PhotoController::class, 'updateDiagnostic']);
         Route::get('produits', [Crm\ProduitController::class, 'index']);
     });
 });
